@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from app.routes.auth import router as auth_router
 from app.routes.students import router as students_router
 from app.routes.teachers import router as teachers_router
+from app.routes.classrooms import router as classrooms_router
 
 
 app = FastAPI(
@@ -14,6 +15,7 @@ app = FastAPI(
 app.include_router(auth_router)
 app.include_router(students_router)
 app.include_router(teachers_router)
+app.include_router(classrooms_router)
 
 
 @app.get("/")
