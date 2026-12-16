@@ -1,18 +1,21 @@
 from fastapi import FastAPI
 
 from app.routes.auth import router as auth_router
+from app.routes.students import router as students_router
+from app.routes.teachers import router as teachers_router
 
 
-# Create the FastAPI application
 app = FastAPI(
     title="Live Facial Emotion & Attentiveness Monitor API",
     description="Backend API for the AI Smart Classroom project",
-    version="1.0.0"
+    version="1.0.0",
 )
 
 app.include_router(auth_router)
+app.include_router(students_router)
+app.include_router(teachers_router)
 
-# Welcome route
+
 @app.get("/")
 def home():
     return {
@@ -20,7 +23,6 @@ def home():
     }
 
 
-# Health check route
 @app.get("/health")
 def health_check():
     return {
