@@ -1,46 +1,59 @@
 from datetime import datetime
 
 from sqlalchemy import String, Integer, DateTime, CheckConstraint, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 
+
 class User(Base):
     __tablename__ = "users"
-    
+
     __table_args__ = (
         CheckConstraint(
             "role IN ('student', 'teacher')",
-            name="check_user_role"
+            name="check_user_role",
         ),
     )
-        
+
     id: Mapped[int] = mapped_column(
         Integer,
         primary_key=True,
-        index=True
+        index=True,
     )
 
     email: Mapped[str] = mapped_column(
         String(255),
         unique=True,
         index=True,
-        nullable=False
+        nullable=False,
     )
-    
+
     password_hash: Mapped[str] = mapped_column(
         String(255),
-        nullable=False
+        nullable=False,
     )
 
     role: Mapped[str] = mapped_column(
         String(20),
-        nullable=False
+        nullable=False,
     )
-    
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
-        nullable=False
+        nullable=False,
+    )
+
+    student_profile = relationship(
+        "StudentProfile",
+        back_populates="user",
+        uselist=False,
+    )
+
+    teacher_profile = relationship(
+        "TeacherProfile",
+        back_populates="user",
+        uselist=False,
     )
     
