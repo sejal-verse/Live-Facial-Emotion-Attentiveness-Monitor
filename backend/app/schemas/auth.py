@@ -10,6 +10,15 @@ from pydantic import (
 )
 
 
+def normalize_email(value: str) -> str:
+    value = value.strip().lower()
+
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
+        raise ValueError("Invalid email address")
+
+    return value
+
+
 class RegisterRequest(BaseModel):
     email: str
     password: str = Field(min_length=8, max_length=128)
@@ -24,20 +33,21 @@ class RegisterRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def validate_email(cls, value):
-        value = value.strip().lower()
+        return normalize_email(value)
 
-        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
-            raise ValueError("Invalid email address")
+    @field_validator("roll_number", mode="before")
+    @classmethod
+    def clean_roll_number(cls, value):
+        if value is None:
+            return None
 
-        return value
+        value = value.strip()
+        return value if value else None
 
     @model_validator(mode="after")
     def validate_profile(self):
         if self.role == "student" and not self.roll_number:
             raise ValueError("Student roll number is required")
-
-        if self.roll_number:
-            self.roll_number = self.roll_number.strip()
 
         return self
 
@@ -45,6 +55,11 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: str
     password: str
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value):
+        return normalize_email(value)
 
 
 class TokenResponse(BaseModel):
@@ -58,4 +73,3 @@ class UserResponse(BaseModel):
     role: str
 
     model_config = ConfigDict(from_attributes=True)
-    
