@@ -2,6 +2,7 @@ import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -26,20 +27,39 @@ def create_classroom(
     current_user: User = Depends(require_role("teacher")),
     db: Session = Depends(get_db),
 ):
-    class_code = "CLASS-" + secrets.token_hex(3).upper()
+    for _ in range(5):
+        class_code = "CLASS-" + secrets.token_hex(3).upper()
 
-    classroom = Classroom(
-        class_code=class_code,
-        class_name=classroom_data.class_name.strip(),
-        subject=classroom_data.subject.strip(),
-        teacher_id=current_user.id,
+        classroom = Classroom(
+            class_code=class_code,
+            class_name=classroom_data.class_name,
+            subject=classroom_data.subject,
+            teacher_id=current_user.id,
+        )
+
+        db.add(classroom)
+
+        try:
+            db.commit()
+            db.refresh(classroom)
+            return classroom
+
+        except IntegrityError:
+            db.rollback()
+
+            existing_code = db.scalar(
+                select(Classroom.id).where(
+                    Classroom.class_code == class_code
+                )
+            )
+
+            if existing_code is None:
+                raise
+
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="Could not generate a unique classroom code. Please try again.",
     )
-
-    db.add(classroom)
-    db.commit()
-    db.refresh(classroom)
-
-    return classroom
 
 
 @router.get(
