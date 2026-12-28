@@ -1,11 +1,18 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ClassroomCreate(BaseModel):
     class_name: str = Field(min_length=2, max_length=150)
     subject: str = Field(min_length=2, max_length=150)
+
+    @field_validator("class_name", "subject", mode="before")
+    @classmethod
+    def strip_whitespace(cls, value):
+        if isinstance(value, str):
+            return value.strip()
+        return value
 
 
 class ClassroomResponse(BaseModel):
