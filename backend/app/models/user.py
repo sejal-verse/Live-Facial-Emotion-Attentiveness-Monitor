@@ -56,4 +56,18 @@ class User(Base):
         back_populates="user",
         uselist=False,
     )
+
+    classrooms = relationship(
+        "Classroom",
+        back_populates="teacher",
+        foreign_keys="Classroom.teacher_id",
+    )
+
+    memberships = relationship(
+        "ClassroomMember",
+        back_populates="student",
+        foreign_keys="ClassroomMember.student_id",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
     

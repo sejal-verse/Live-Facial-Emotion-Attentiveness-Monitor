@@ -58,7 +58,18 @@ class Classroom(Base):
         nullable=False,
     )
 
-    teacher = relationship("User")
+    teacher = relationship(
+        "User",
+        back_populates="classrooms",
+        foreign_keys=[teacher_id],
+    )
+
+    members = relationship(
+        "ClassroomMember",
+        back_populates="classroom",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
 
 class ClassroomMember(Base):
@@ -96,6 +107,14 @@ class ClassroomMember(Base):
         nullable=False,
     )
 
-    classroom = relationship("Classroom")
-    student = relationship("User")
+    classroom = relationship(
+        "Classroom",
+        back_populates="members",
+    )
+
+    student = relationship(
+        "User",
+        back_populates="memberships",
+        foreign_keys=[student_id],
+    )
     
