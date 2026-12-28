@@ -1,10 +1,17 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 
 class ClassroomJoinRequest(BaseModel):
     class_code: str
+
+    @field_validator("class_code", mode="before")
+    @classmethod
+    def normalize_class_code(cls, value):
+        if isinstance(value, str):
+            return value.strip().upper()
+        return value
 
 
 class ClassroomMemberResponse(BaseModel):
