@@ -5,7 +5,10 @@ def test_health_check(client):
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "healthy"}
+    assert response.json() == {
+        "status": "healthy",
+        "database": "connected",
+    }
 
 
 def test_student_registration(client):
@@ -129,5 +132,4 @@ def test_profile_requires_authentication(client):
     response = client.get("/auth/me")
 
     assert response.status_code == 401
-    
     
