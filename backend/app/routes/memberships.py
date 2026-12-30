@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app.core.database import get_db
 from app.core.dependencies import require_role
@@ -71,7 +72,24 @@ def join_classroom(
     )
 
     db.add(membership)
-    db.commit()
-    db.refresh(membership)
 
-    return membership
+    try:
+        db.commit()
+        db.refresh(membership)
+        return membership
+
+    except IntegrityError:
+        db.rollback()
+
+        existing_membership = db.scalar(
+            select(ClassroomMember).where(
+                ClassroomMember.classroom_id == classroom.id,
+                ClassroomMember.student_id == current_user.id,
+            )
+        )
+
+        if existing_membership:
+            return existing_membership
+
+        raise
+    
