@@ -133,3 +133,27 @@ def test_profile_requires_authentication(client):
 
     assert response.status_code == 401
     
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("full_name", "   "),
+        ("semester", True),
+        ("roll_number", "R" * 51),
+    ],
+)
+def test_registration_rejects_invalid_profile_fields(client, field, value):
+    payload = {
+        "email": f"validation.{field}@example.com",
+        "password": "TestPass123!",
+        "role": "student",
+        "full_name": "Validation Student",
+        "roll_number": "VALID001",
+        "semester": 3,
+    }
+
+    payload[field] = value
+
+    response = client.post("/auth/register", json=payload)
+
+    assert response.status_code == 422
+    
