@@ -1,3 +1,6 @@
+import pytest
+from app.models import Classroom
+
 def register_and_login(client, role, email, roll_number=None):
     payload = {
         "email": email,
@@ -46,6 +49,7 @@ def test_student_can_submit_monitoring_record(client):
     )
 
     classroom = create_classroom(client, teacher_token)
+    assert classroom.status_code == 201
     classroom_id = classroom.json()["id"]
 
     student_token = register_and_login(
@@ -82,6 +86,7 @@ def test_student_cannot_submit_without_joining(client):
     )
 
     classroom = create_classroom(client, teacher_token)
+    assert classroom.status_code == 201
 
     student_token = register_and_login(
         client, "student", "monitor.student2@test.com", "MON002"
@@ -124,19 +129,21 @@ def test_teacher_can_view_classroom_monitoring(client):
     )
 
     classroom = create_classroom(client, teacher_token)
+    assert classroom.status_code == 201
     classroom_id = classroom.json()["id"]
 
     student_token = register_and_login(
         client, "student", "monitor.student4@test.com", "MON004"
     )
 
-    client.post(
+    join_response = client.post(
         "/memberships/join",
         headers=auth_header(student_token),
         json={"class_code": classroom.json()["class_code"]},
     )
+    assert join_response.status_code == 201
 
-    client.post(
+    submit_response = client.post(
         f"/monitoring/{classroom_id}",
         headers=auth_header(student_token),
         json={
@@ -145,6 +152,7 @@ def test_teacher_can_view_classroom_monitoring(client):
             "warning_count": 0,
         },
     )
+    assert submit_response.status_code == 201
 
     response = client.get(
         f"/monitoring/classroom/{classroom_id}",
@@ -187,20 +195,102 @@ def test_teacher_cannot_submit_monitoring_record(client):
     assert response.status_code == 403
 
 
-def test_invalid_monitoring_values_are_rejected(client):
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("attention", -1),
+        ("attention", 101),
+        ("attention", True),
+        ("warning_count", -1),
+        ("warning_count", True),
+        ("distraction_status", "Unknown"),
+    ],
+)
+def test_invalid_monitoring_values_are_rejected(client, field, value):
     student_token = register_and_login(
-        client, "student", "monitor.student6@test.com", "MON006"
+        client,
+        "student",
+        "monitor.validation@test.com",
+        "MON007",
     )
+
+    payload = {
+        "attention": 70,
+        "distraction_status": "Focused",
+        "warning_count": 0,
+    }
+    payload[field] = value
 
     response = client.post(
         "/monitoring/1",
         headers=auth_header(student_token),
-        json={
-            "attention": 150,
-            "distraction_status": "Unknown",
-            "warning_count": -1,
-        },
+        json=payload,
     )
 
     assert response.status_code == 422
-    
+
+def test_teacher_cannot_view_another_teachers_monitoring(client):
+    owner_token = register_and_login(
+        client,
+        "teacher",
+        "monitor.owner@test.com",
+    )
+
+    classroom = create_classroom(client, owner_token)
+    assert classroom.status_code == 201
+
+    another_teacher_token = register_and_login(
+        client,
+        "teacher",
+        "monitor.other@test.com",
+    )
+
+    response = client.get(
+        f"/monitoring/classroom/{classroom.json()['id']}",
+        headers=auth_header(another_teacher_token),
+    )
+
+    assert response.status_code == 403
+
+def test_student_cannot_submit_to_inactive_classroom(client, db_session):
+    teacher_token = register_and_login(
+        client,
+        "teacher",
+        "monitor.inactive.teacher@test.com",
+    )
+
+    classroom = create_classroom(client, teacher_token)
+    assert classroom.status_code == 201
+
+    classroom_id = classroom.json()["id"]
+
+    student_token = register_and_login(
+        client,
+        "student",
+        "monitor.inactive.student@test.com",
+        "MON008",
+    )
+
+    join_response = client.post(
+        "/memberships/join",
+        headers=auth_header(student_token),
+        json={"class_code": classroom.json()["class_code"]},
+    )
+    assert join_response.status_code == 201
+
+    classroom_record = db_session.get(Classroom, classroom_id)
+    classroom_record.is_active = False
+    db_session.commit()
+
+    response = client.post(
+        f"/monitoring/{classroom_id}",
+        headers=auth_header(student_token),
+        json={
+            "attention": 75,
+            "distraction_status": "Focused",
+            "warning_count": 0,
+        },
+    )
+
+    assert response.status_code == 404
+
